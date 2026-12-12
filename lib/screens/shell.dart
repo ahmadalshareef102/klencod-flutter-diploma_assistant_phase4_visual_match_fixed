@@ -16,11 +16,39 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _index = 0;
+  final List<int> _history = <int>[];
 
-  void _go(int i) => setState(() => _index = i);
+  void _go(int i) {
+    if (i == _index) return;
+    setState(() {
+      _history.add(_index);
+      _index = i;
+    });
+  }
+
+  /// زر الرجوع: يعود للتبويب السابق ثم للرئيسية، ولا يخرج من التطبيق إلا من الرئيسية.
+  void _back() {
+    setState(() {
+      if (_history.isNotEmpty) {
+        _index = _history.removeLast();
+      } else {
+        _index = 0;
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _index == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _back();
+      },
+      child: _scaffold(context),
+    );
+  }
+
+  Widget _scaffold(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _index,

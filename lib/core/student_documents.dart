@@ -354,7 +354,11 @@ Future<Uint8List> buildCohortTranscript({
 // والبسملة والعناوين الثابتة والختم وعناوين التواقيع) مستخرجة من الصورة نفسها، وكل ما
 // يتغير من بيانات يُكتب فوقها نصاً حياً بإحداثيات مأخوذة من الصورة (بالبكسل عند 300 نقطة/بوصة).
 
-double _px(num v) => v * 72 / 300;
+const double _pageW = 841.89; // A4 أفقي
+const double _pageH = 595.28;
+// الصورة الأصلية 4:3 تقريباً؛ تُمدّ لتملأ A4 كاملة بلا هوامش بيضاء (النصوص حيّة فلا تتشوّه).
+double _px(num v) => v * 72 / 300 * (_pageW / 810);
+double _py(num v) => v * 72 / 300 * (_pageH / 630);
 
 class _Seg {
   final String t;
@@ -445,8 +449,8 @@ pw.Widget _enLine(List<_Seg> segs, double size) {
 pw.Widget _at(double left, double cy, double w, pw.Widget child, {double h = 96}) {
   return pw.Positioned(
     left: _px(left),
-    top: _px(cy - h / 2),
-    child: pw.SizedBox(width: _px(w), height: _px(h), child: child),
+    top: _py(cy - h / 2),
+    child: pw.SizedBox(width: _px(w), height: _py(h), child: child),
   );
 }
 
@@ -479,12 +483,14 @@ Future<Uint8List> buildDiplomaCertificate({
   final bg = (await rootBundle.load('assets/cert/cert_bg.jpg')).buffer.asUint8List();
   final defaultLogo = (await rootBundle.load('assets/cert/cert_logo.png')).buffer.asUint8List();
 
+  // شعار الشهادة الأصلي (أزرق شفاف) هو الافتراضي لمعهد سمارت سكلز؛ ويُستعمل شعار الإعدادات لمعهد آخر.
+  final useCustomLogo = customLogo != null && !institute.contains('سمارت');
   final avgText = average == null ? '—' : average.toStringAsFixed(2);
   final birthPlaceAr = student.birthPlace.isNotEmpty ? student.birthPlace : birthplace;
   final birthPlaceEn = student.birthPlaceEn.isNotEmpty ? student.birthPlaceEn : birthPlaceAr;
   final natAr = student.nationality.isNotEmpty ? student.nationality : nationality;
   final bornSrc = student.birthDate.isNotEmpty ? student.birthDate : birthDate;
-  final nameEn = student.nameEn.isNotEmpty ? student.nameEn : student.name;
+  final nameEn = student.nameEn; // يُترك فارغاً إن لم يُدخل (لا نعرض الاسم العربي في سطر إنجليزي)
   final instituteLine = institute.contains('زبيد') ? institute : '$institute - زبيد';
 
   const double ar = 11.2; // خط الأسطر العربية (نقطة)
@@ -579,22 +585,25 @@ Future<Uint8List> buildDiplomaCertificate({
 
   pw.Widget sigName(String s) => pw.FittedBox(
         fit: pw.BoxFit.scaleDown,
-        child: _t(s, size: 12.6, bold: false, color: _valAr),
+        child: pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: _t(s, size: 15.5, bold: false, color: _valAr),
+        ),
       );
 
   final children = <pw.Widget>[
     // الخلفية الزخرفية الكاملة
-    pw.Image(pw.MemoryImage(bg), width: _px(3375), height: _px(2625), fit: pw.BoxFit.fill),
+    pw.Image(pw.MemoryImage(bg), width: _pageW, height: _pageH, fit: pw.BoxFit.fill),
 
     // الشعار (من الإعدادات، وإلا الشعار الافتراضي المستخرج من النموذج)
     pw.Positioned(
       left: _px(1622),
-      top: _px(294),
+      top: _py(294),
       child: pw.SizedBox(
         width: _px(456),
-        height: _px(394),
+        height: _py(394),
         child: pw.Image(
-          pw.MemoryImage(customLogo ?? defaultLogo),
+          pw.MemoryImage(useCustomLogo ? customLogo! : defaultLogo),
           fit: pw.BoxFit.contain,
         ),
       ),
@@ -619,10 +628,10 @@ Future<Uint8List> buildDiplomaCertificate({
     // صورة الطالب
     pw.Positioned(
       left: _px(561),
-      top: _px(471),
+      top: _py(471),
       child: pw.SizedBox(
         width: _px(386),
-        height: _px(506),
+        height: _py(506),
         child: photo == null
             ? pw.Container(
                 alignment: pw.Alignment.center,
@@ -644,9 +653,9 @@ Future<Uint8List> buildDiplomaCertificate({
       _at(enLeft, enY[i], enWidth, _enLine(enLines[i], en)),
 
     // أسماء الموقّعين تحت العناوين الثابتة (المسجل / قسم الحاسوب / مدير المعهد)
-    _at(2215, 2145, 700, sigName(registrar), h: 90),
-    _at(1438, 2145, 700, sigName(trainer), h: 90),
-    _at(441, 2145, 700, sigName(director), h: 90),
+    _at(2115, 2145, 900, sigName(registrar), h: 110),
+    _at(1338, 2145, 900, sigName(trainer), h: 110),
+    _at(341, 2145, 900, sigName(director), h: 110),
 
     // سطر الترخيص
     _at(827, 2457, 1700,
@@ -658,7 +667,7 @@ Future<Uint8List> buildDiplomaCertificate({
   ];
 
   doc.addPage(pw.Page(
-    pageFormat: PdfPageFormat(_px(3375), _px(2625)),
+    pageFormat: PdfPageFormat.a4.landscape,
     margin: pw.EdgeInsets.zero,
     theme: theme.data,
     build: (_) => pw.Stack(children: children),
